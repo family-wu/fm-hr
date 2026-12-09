@@ -1,6 +1,6 @@
 {
- "name": "FULL MOON 人事檔案",
- "short_name": "人事檔案",
+ "name": "FM人事",
+ "short_name": "FM人事",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
