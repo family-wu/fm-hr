@@ -574,7 +574,8 @@ function renderList(){
          <button id="expJ">匯出完整備份</button></div>
          <div class="acts"><button id="cardsAll" class="primary">🖨 列印在職人員勞工名卡</button></div>
          <div class="acts"><button id="impJ">從備份檔還原</button>
-         <button id="lockBtn">鎖定並登出</button></div>`;
+         <button id="lockBtn">鎖定並登出</button></div>
+         <div class="acts"><button id="hintBtn">設定密碼提示</button></div>`;
   } else {
     const all=[]; P.forEach(p=>(p.todos||[]).forEach(td=>all.push({...td,who:p.name,id:p.id})));
     all.sort((a,b)=>(a.lv==="高"?0:a.lv==="中"?1:2)-(b.lv==="高"?0:b.lv==="中"?1:2));
@@ -1318,6 +1319,7 @@ document.addEventListener("click", async e=>{
   if(e.target.id==="cardsAll") return printCards(P.filter(p=>grpOf(p)==="on").map(p=>p.id));
   if(e.target.id==="cardsClose") return closeCards();
   if(e.target.id==="cardsPrint") return window.print();
+  if(e.target.id==="hintBtn") return editHint();
   if(e.target.id==="lockBtn"){ if(confirm("要登出這台裝置嗎？下次要重新輸入密碼。")) lockOut("已登出"); return; }
   if(e.target.id==="addP") return editP(null);
   if(e.target.id==="expX"){ await ensureAllPhotos(); return expExcel(); }
@@ -1632,11 +1634,17 @@ function showLogin(msg){
     '<label for="gpw">請輸入密碼</label>'+
     '<input id="gpw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">'+
     '<label class="grem"><input type="checkbox" id="grem" checked> 記住這台裝置</label>'+
-    '<button id="gbtn">解鎖</button><div class="gmsg" id="gmsg"></div>'+
+    '<button id="gbtn">解鎖</button>'+
+    '<button id="ghint" class="gghost">忘記密碼？看提示</button><div class="gmsg" id="gmsg"></div>'+
     '<p class="gnote">本資料庫含身分證號、居留證號、銀行帳號與證件影像，<br>加密後存在雲端，沒有密碼無法讀取。僅限本店人資用途。</p>';
   gmsg(msg);
   const go = ()=>{ const v=document.getElementById('gpw').value; if(v) unlock(v, document.getElementById('grem').checked); };
   document.getElementById('gbtn').onclick = go;
+  document.getElementById('ghint').onclick = async ()=>{
+    gmsg('讀取中…');
+    try{ const r = await api({action:'hint'}); gmsg(r.hint ? '💡 提示：'+r.hint : '當初沒有設定提示'); }
+    catch(e){ gmsg('連不上網路'); }
+  };
   document.getElementById('gpw').onkeydown = e=>{ if(e.key==='Enter') go(); };
   setTimeout(()=>{ const i=document.getElementById('gpw'); if(i) i.focus(); }, 100);
 }
@@ -1671,6 +1679,9 @@ function showSetup(pw, remember){
     '這組密碼會用來加密所有員工資料與證件照片。<b>忘記密碼就無法打開資料</b>，請記在密碼本裡。</p>'+
     '<label for="gpw2">再輸入一次剛剛的密碼</label>'+
     '<input id="gpw2" type="password" autocomplete="new-password">'+
+    '<label for="ghset">密碼提示（選填）</label>'+
+    '<input id="ghset" type="text" maxlength="100">'+
+    '<p class="gnote" style="text-align:left">提示<b>不會加密</b>，打開網頁的人都看得到，請只寫自己看得懂的線索，不要寫密碼本身。</p>'+
     '<button id="gset">確定，用這組密碼</button>'+
     '<button id="gback" class="gghost">重新輸入</button><div class="gmsg" id="gmsg"></div>';
   document.getElementById('gback').onclick = ()=>showLogin('');
@@ -1679,7 +1690,7 @@ function showSetup(pw, remember){
     if(pw.length < 8){ gmsg('人事檔案密碼至少 8 個字'); return; }
     gmsg('設定中…');
     try{
-      const r = await api({action:'init', token:TOKEN});
+      const r = await api({action:'init', token:TOKEN, hint:(document.getElementById('ghset').value||'').trim()});
       if(!r.ok){ gmsg('設定失敗：'+(r.err||'')); return; }
       if(remember) try{ localStorage.setItem(PW_KEY, pw); }catch(e){}
       VER = 0; showImport();
@@ -1731,6 +1742,14 @@ async function restoreFromFile(){
       toast('已還原 '+P.length+' 位員工');
     }catch(e){ toast('照片上傳失敗，請稍後再試'); }
   });
+}
+
+async function editHint(){
+  let cur=''; try{ cur=(await api({action:'hint'})).hint||''; }catch(e){}
+  const v = prompt('密碼提示（不會加密，打開網頁的人都看得到，不要寫密碼本身）：', cur);
+  if(v===null) return;
+  try{ const r = await api({action:'setHint', token:TOKEN, hint:v.trim()}); toast(r.ok?'已儲存提示':'儲存失敗'); }
+  catch(e){ toast('連不上網路'); }
 }
 
 /* ================= 勞工名卡（勞動基準法第 7 條） ================= */
